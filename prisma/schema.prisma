@@ -1,0 +1,151 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?
+  access_token       String?
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  role          String    @default("user") // "user" | "admin"
+  accounts      Account[]
+  sessions      Session[]
+  orders        Order[]
+  reviews       Review[]
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Category {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  slug     String    @unique
+  products Product[]
+}
+
+model Product {
+  id             String      @id @default(cuid())
+  name           String
+  slug           String      @unique
+  description    String
+  price          Float
+  salePrice      Float?
+  images         String      // Stored as JSON string (array of image URLs)
+  colors         String      // Stored as JSON string (array of color strings)
+  sizes          String      // Stored as JSON string (array of size objects: {label: string, price: number, stock: number})
+  isFeatured     Boolean     @default(false)
+  isCustomizable Boolean     @default(false)
+  isBestSeller   Boolean     @default(false)
+  isNewArrival   Boolean     @default(false)
+  rating         Float       @default(5.0)
+  reviewCount    Int         @default(0)
+  seoTitle       String?
+  seoDescription String?
+  categoryId     String
+  category       Category    @relation(fields: [categoryId], references: [id])
+  orderItems     OrderItem[]
+  reviews        Review[]
+  createdAt      DateTime    @default(now())
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  rating     Int
+  title      String?
+  comment    String
+  userName   String
+  userCity   String?
+  isApproved Boolean  @default(false)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  userId          String?
+  user            User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customerName    String
+  customerEmail   String
+  customerPhone   String
+  customerAddress String
+  totalAmount     Float
+  status          String      @default("pending") // "pending" | "processing" | "shipped" | "delivered"
+  paymentStatus   String      @default("unpaid")  // "unpaid" | "paid" | "failed"
+  paymentMethod   String      @default("razorpay") // "razorpay" | "upi" | "cod"
+  razorpayOrderId String?     @unique
+  razorpayPaymentId String?
+  orderItems      OrderItem[]
+  createdAt       DateTime    @default(now())
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  price     Float
+  size      String?
+  color     String?
+}
+
+model CustomOrder {
+  id                 String   @id @default(cuid())
+  occasion           String
+  flowerTypes        String   // Stored as JSON string (array of string)
+  colors             String   // Stored as JSON string (array of string)
+  budgetRange        String   // e.g. "₹500 - ₹1000"
+  cardMessage        String?
+  recipientName      String
+  specialInstruction String?
+  clientName         String
+  clientPhone        String
+  clientWhatsApp     String
+  referenceImage     String?
+  preferredDelivery  DateTime
+  status             String   @default("pending") // "pending" | "approved" | "processing" | "completed"
+  createdAt          DateTime @default(now())
+}
